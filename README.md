@@ -9,7 +9,7 @@ A rules mockup for a massively multiplayer, endlessly nested game of ultimate ti
 
 ## Run it
 
-Open `mockup/index.html` in a browser, or serve the folder:
+Play it online at https://sqrtnot.github.io/tictactoe-infinity/, open `mockup/index.html` in a browser, or serve the folder:
 
 ```bash
 python3 -m http.server 36205 --directory mockup
