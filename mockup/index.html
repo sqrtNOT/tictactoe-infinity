@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinite tic-tac-toe rules mockup</title>
+<meta name="claude:search" content="A playable rules mockup of infinite ultimate tic-tac-toe. Players are on team X or O for good; every 9x9 board is a 1v1 game of ultimate tic-tac-toe found by matchmaking or by claiming a square, and each result becomes a square of a bigger board, without end. Includes thousands of simulated players with visible cursors, a lobby showing waiting and abandoned games, a pannable zoomable map, a stand-in AI opponent, and no fixed center: the page opens on the busiest area. Also called recursive or fractal tic-tac-toe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: panel fixed on the left, pannable map filling the rest; phone stacks map over panel. */
+  --bg: #f3f5f7;
+  --panel: #f9fafb;
+  --surface: #ffffff;   /* open board */
+  --frozen: #d6dde5;    /* closed or decided board */
+  --ink: #17212b;
+  --muted: #586573;
+  --line: #c3ccd6;
+  --x: #d4472a;
+  --o: #1b6fd0;
+  --send: #e2a400;      /* your game, and where a move must go */
+  --font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --panel: #151b22; --surface: #2e3a48; --frozen: #080b0f; --ink: #e9eef3;
+    --muted: #93a0ae; --line: #3b4756; --x: #ff7455; --o: #5fa8ff; --send: #f4c24b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --panel: #151b22; --surface: #2e3a48; --frozen: #080b0f; --ink: #e9eef3;
+  --muted: #93a0ae; --line: #3b4756; --x: #ff7455; --o: #5fa8ff; --send: #f4c24b;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 14px/1.5 var(--font-body);
+  overflow: hidden;
+}
+.app { display: grid; grid-template-columns: 356px minmax(0, 1fr); height: 100%; }
+
+/* ---------- panel ---------- */
+.panel {
+  background: var(--panel); border-right: 1px solid var(--line);
+  overflow-y: auto; padding: 20px 20px 28px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+h1 { font: 700 26px/1.1 var(--font-display); margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--muted); }
+h2 {
+  font: 600 11px/1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 8px;
+}
+section { min-width: 0; }
+ol.rule { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: r; }
+ol.rule li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; counter-increment: r; }
+ol.rule li::before {
+  content: counter(r); font: 500 12px/22px var(--font-mono); text-align: center;
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); color: var(--muted);
+}
+ol.rule b { font-weight: 600; }
+ul.assume { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); }
+ul.assume li::marker { color: var(--line); }
+.x { color: var(--x); font-weight: 600; }
+.o { color: var(--o); font-weight: 600; }
+
+.team { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; }
+.badge {
+  width: 52px; height: 52px; display: grid; place-items: center; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); font: 700 34px/1 var(--font-display);
+}
+.team p { margin: 0; }
+.team .note { margin: 2px 0 0; }
+.mestatus { margin: 12px 0; min-height: 4.5em; font-weight: 500; }
+.linkbtn {
+  background: none; border: 0; padding: 0; margin-top: 10px; cursor: pointer;
+  font: 400 12px var(--font-body); color: var(--muted); text-decoration: underline; text-underline-offset: 2px;
+}
+.linkbtn:disabled { cursor: default; opacity: 0.5; text-decoration: none; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: 500 13px/1 var(--font-body); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 9px 12px; cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:focus-visible, canvas:focus-visible, input:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--send); outline-offset: 2px; }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.btn[aria-pressed="true"] { background: var(--send); border-color: var(--send); color: #1d1500; }
+.speed { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 10px; }
+.speed input { width: 100%; accent-color: var(--send); }
+.speed output { font: 400 12px var(--font-mono); color: var(--muted); min-width: 92px; text-align: right; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+tr:last-child td { border-bottom: 0; }
+.lobby { margin-top: 12px; }
+.note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.empty { color: var(--muted); font-size: 13px; }
+
+#log {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+  font: 400 12px/1.45 var(--font-mono); max-height: 260px; overflow-y: auto;
+}
+#log li { padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+#log li.cap { border-left-color: var(--send); }
+
+/* ---------- stage ---------- */
+.stage { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.canvas-wrap { position: relative; min-height: 0; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.hud { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+.hud .btn { min-width: 36px; padding: 9px 10px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.legend {
+  position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px;
+  max-width: calc(100% - 190px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+  font-size: 12px; color: var(--muted);
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sw { width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); position: relative; overflow: hidden; }
+.sw.tx::after, .sw.to::after { content: ''; position: absolute; inset: 0; opacity: 0.3; }
+.sw.tx::after { background: var(--x); }
+.sw.to::after { background: var(--o); }
+.sw.fr { background: var(--frozen); }
+.sw.wt { background: transparent; border: 2px solid; border-color: var(--x) var(--o) var(--o) var(--x); }
+.sw.sd { background: transparent; border: 2px solid var(--send); }
+.status {
+  border-top: 1px solid var(--line); background: var(--panel);
+  height: 66px; padding: 0 16px; font-size: 13.5px; line-height: 1.4;
+  display: flex; align-items: center; overflow: hidden;
+}
+.status span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.status.bad { color: var(--muted); }
+.depth { margin: 0 0 8px; font-weight: 500; }
+.unlock {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%);
+  display: grid; gap: 3px; justify-items: center; text-align: center;
+  padding: 12px 24px 11px; border-radius: 8px; max-width: min(520px, calc(100% - 32px));
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-bottom: 3px solid var(--send);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  opacity: 0; pointer-events: none;
+}
+.unlock b { font: 700 26px/1.1 var(--font-display); letter-spacing: -0.01em; }
+.unlock span { font-size: 13px; color: var(--muted); }
+.unlock.show { animation: unlock 4.6s ease both; }
+@keyframes unlock {
+  0% { opacity: 0; transform: translate(-50%, -16px) scale(0.92); }
+  8% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  13% { transform: translate(-50%, 0) scale(1); }
+  86% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(1); }
+}
+@keyframes unlockCalm { 0% { opacity: 0; } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .unlock.show { animation: unlockCalm 4.6s linear both; } }
+
+@media (max-width: 760px) {
+  body { overflow: auto; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 62vh auto; height: auto; min-height: 100%; }
+  .stage { order: -1; height: 62vh; }
+  .panel { border-right: 0; border-top: 1px solid var(--line); overflow: visible; padding: 16px; }
+  .legend { max-width: calc(100% - 24px); top: auto; bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <header>
+      <h1>Infinite tic-tac-toe</h1>
+      <p class="lede">Rules mockup. Every game of ultimate tic-tac-toe is one square of a bigger board, and there is no top level.</p>
+    </header>
+
+    <section>
+      <h2>How it works</h2>
+      <ol class="rule">
+        <li><span><b>You are on a team for good.</b> Everyone is <span class="x">X</span> or <span class="o">O</span>. Your IP address decides which, so you always play for the same side.</span></li>
+        <li><span><b>Every 9×9 is a 1v1 game.</b> One X player and one O player play ultimate tic-tac-toe: the cell you take sends your opponent to the 3×3 in the same position.</span></li>
+        <li><span><b>Your result is a square on the map.</b> The winner's team takes the 9×9 as its square in the 27×27. Three in a row wins the 27×27, which is a square in the 81×81, and so on without end.</span></li>
+        <li><span><b>Every board gets a winner.</b> A board that fills up with no line goes to the team holding more of its squares.</span></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Your game</h2>
+      <div class="team">
+        <div class="badge" id="badge">X</div>
+        <div>
+          <p id="teamText"></p>
+          <p class="note">In the real game your IP address decides. Here it was picked at random and saved in this browser.</p>
+        </div>
+      </div>
+      <p class="mestatus" id="me" role="status"></p>
+      <div class="row">
+        <button class="btn primary" id="join" type="button">Join a game</button>
+        <button class="btn" id="goto" type="button" hidden>Go to my game</button>
+        <button class="btn" id="leave" type="button" hidden>Leave game</button>
+      </div>
+      <p class="note">Join a game fills a seat someone left first, then pairs you with someone from the other team who is waiting, then claims the open square nearest to where you are looking. To choose a square yourself, click an open one on the map and wait there.</p>
+      <button class="linkbtn" id="switch" type="button">Switch team (mockup only)</button>
+    </section>
+
+    <section>
+      <h2>Everyone else</h2>
+      <div class="row">
+        <button class="btn" id="crowd" type="button" aria-pressed="false">Start players</button>
+      </div>
+      <div class="speed">
+        <input id="count" type="range" min="0" max="9" step="1" value="5" aria-label="Number of players">
+        <output id="countOut" for="count"></output>
+      </div>
+      <div class="speed">
+        <input id="rate" type="range" min="0" max="100" value="15" aria-label="Simulation speed">
+        <output id="rateOut" for="rate"></output>
+      </div>
+      <div class="lobby" id="lobby"></div>
+      <p class="note" id="pstats"></p>
+    </section>
+
+    <section>
+      <h2>The map <span id="moves" style="text-transform:none;letter-spacing:0"></span></h2>
+      <p class="depth" id="depth"></p>
+      <div id="tally"></div>
+    </section>
+
+    <section>
+      <h2>What I assumed</h2>
+      <ul class="assume">
+        <li>There is no center. The page opens on the area with the most players, and new games are claimed next to where people already are, so play spreads out from wherever the crowd is.</li>
+        <li>Who moves first alternates by square, in a checkerboard, so each team opens half the games.</li>
+        <li>A full board with no line goes to whoever holds more of it. That goes for 3×3s too, so a game never ends in a draw and never needs a replay.</li>
+        <li>Once a bigger board is decided, no new game starts inside it. Games already under way finish, but their results no longer change anything. Players waiting there go back to find another game.</li>
+        <li>If a player leaves mid-game, the seat opens to their team and Join a game fills it first. If nobody takes it within a minute, the player who stayed wins.</li>
+        <li>The real game needs a move timer too. The mockup does not time you.</li>
+        <li>Mockup only: if nobody from the other team joins you within a few seconds, a stand-in AI does, so you can always test a game.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Events</h2>
+      <ol id="log"></ol>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <div class="canvas-wrap" id="wrap">
+      <canvas id="board" tabindex="0" aria-label="Map of games. Click an open square to claim it, or a cell of your game to play. Arrow keys pan, plus and minus zoom."></canvas>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw tx"></i>X to move</span>
+        <span><i class="sw to"></i>O to move</span>
+        <span><i class="sw wt"></i>player waiting</span>
+        <span><i class="sw fr"></i>closed</span>
+        <span><i class="sw sd"></i>your game</span>
+      </div>
+      <div class="unlock" id="unlock" role="status"></div>
+      <div class="hud">
+        <button class="btn" id="zin" type="button" aria-label="Zoom in">+</button>
+        <button class="btn" id="zout" type="button" aria-label="Zoom out">−</button>
+        <button class="btn" id="home" type="button">Busiest area</button>
+      </div>
+    </div>
+    <div class="status" id="status" role="status"><span id="statusText"></span></div>
+  </main>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = window.ITTT, POW = E.POW, POS = E.POS, LMAX = E.LMAX, other = E.other, up = E.parentIdx;
+  var g = E.createWorld();
+
+  var cv = document.getElementById('board'), ctx = cv.getContext('2d');
+  var wrap = document.getElementById('wrap'), statusEl = document.getElementById('status'), statusText = document.getElementById('statusText');
+  var bannerEl = document.getElementById('unlock'), logEl = document.getElementById('log');
+  var W = 0, H = 0, dpr = 1;
+  var view = { cx: 0, cy: 0, s: 24 };
+  var SMIN = 0.04, SMAX = 110, PAN_LIMIT = Math.pow(3.8, 10) / 2;
+  var bodyFont = getComputedStyle(document.body).fontFamily;
+  var C = {};
+  var dirty = true, lastPanel = 0;
+  var cam = null, clock = 0, simTime = 0, silent = false, unlocked = 0, anims = [], blips = [];
+  var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    ['frozen', 'surface', 'ink', 'muted', 'line', 'x', 'o', 'send', 'panel'].forEach(function (n) {
+      C[n] = cs.getPropertyValue('--' + n).trim();
+    });
+    dirty = true;
+  }
+  function sz(k) { return POW[k] + '×' + POW[k]; }
+  function team(p) { return p === 'X' ? C.x : C.o; }
+  function tag(p) { return '<span class="' + (p === 'X' ? 'x' : 'o') + '">' + p + '</span>'; }
+  function upN(i, n) { while (n-- > 0) i = up(i); return i; }
+  function up2(i) { return up(up(i)); }
+
+  /* ---------- layout ----------
+   * Every board is drawn as a tic-tac-toe grid: two lines each way, no outer box. A board
+   * fills only part of the square it sits in, so the gap around it belongs to its parent's
+   * grid. A level-k unit gets a square BP[k] wide (a cell is 1); a level-k board's own grid
+   * spans 3 * BP[k-1]. Because the starting cell is the center of every board, a cell's
+   * position is just its balanced-ternary digits read in base B instead of base 3. */
+  var GAP = 0.105, B = 3 / (1 - 2 * GAP), BP = [];
+  for (var bi = 0; bi <= LMAX + 1; bi++) BP.push(Math.pow(B, bi));
+  function centerOf(k, i) {            // world coordinate of the center of level-k unit i
+    var w = 0;
+    for (; i !== 0 && k <= LMAX; k++) { var p = up(i); w += (i - 3 * p) * BP[k]; i = p; }
+    return w;
+  }
+  function snap(w) {                   // nearest cell index to a world coordinate
+    var i = 0;
+    for (var k = LMAX - 1; k >= 0; k--) {
+      var d = Math.max(-1, Math.min(1, Math.round(w / BP[k])));
+      w -= d * BP[k]; i = i * 3 + d;
+    }
+    return i + 0;
+  }
+
+  /* ---------- view ---------- */
+  function SX(wx) { return (wx - view.cx) * view.s + W / 2; }
+  function SY(wy) { return (wy - view.cy) * view.s + H / 2; }
+  function WX(sx) { return (sx - W / 2) / view.s + view.cx; }
+  function WY(sy) { return (sy - H / 2) / view.s + view.cy; }
+  function clampView() {
+    view.s = Math.max(SMIN, Math.min(SMAX, view.s));
+    view.cx = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, view.cx));
+    view.cy = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, view.cy));
+    dirty = true;
+  }
+  function zoomAt(sx, sy, s) {
+    cam = null;
+    var wx = WX(sx), wy = WY(sy);
+    view.s = Math.max(SMIN, Math.min(SMAX, s));
+    view.cx = wx - (sx - W / 2) / view.s;
+    view.cy = wy - (sy - H / 2) / view.s;
+    clampView();
+  }
+  function fit(k, ix, iy, margin) {
+    cam = null;
+    view.cx = centerOf(k, ix); view.cy = centerOf(k, iy);
+    view.s = Math.min(W, H) / (BP[k] * (margin || 1.04));
+    clampView();
+  }
+  function resize() {
+    var r = wrap.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    W = Math.max(50, r.width); H = Math.max(50, r.height);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    dirty = true;
+  }
+  function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+  function unit(t) { return Math.max(0, Math.min(1, t)); }
+  function moveCamera(cx, cy, s, ms) {
+    s = Math.max(SMIN, Math.min(SMAX, s));
+    if (calm || !ms) { view.cx = cx; view.cy = cy; view.s = s; cam = null; clampView(); return; }
+    cam = { t0: performance.now(), dur: ms, from: { cx: view.cx, cy: view.cy, s: view.s }, to: { cx: cx, cy: cy, s: s } };
+  }
+  function stepCamera(now) {
+    var t = unit((now - cam.t0) / cam.dur), e = easeInOut(t);
+    view.s = cam.from.s * Math.pow(cam.to.s / cam.from.s, e);
+    // Pan in screen terms so the target glides in as the zoom changes. Scales that differ
+    // only by rounding count as equal: dividing by their difference gives 0/0 or noise.
+    var k = Math.abs(cam.to.s / cam.from.s - 1) < 1e-6 ? e : (1 / cam.from.s - 1 / view.s) / (1 / cam.from.s - 1 / cam.to.s);
+    view.cx = cam.from.cx + (cam.to.cx - cam.from.cx) * k;
+    view.cy = cam.from.cy + (cam.to.cy - cam.from.cy) * k;
+    if (t >= 1) cam = null;
+    clampView();
+  }
+
+  /* ---------- lobby ----------
+   * Matchmaking. In the real game this is the server's job; here it runs in the page.
+   * A game sits on one 9×9 square and is 'waiting' (one player seated, nothing played),
+   * 'live', 'dropped' (under way but a seat is empty; it pauses until someone from that
+   * team takes it), 'done', or 'abandoned' (lost a player after the board above it was
+   * decided, so nobody needs to finish it). A square with no game is open unless a board
+   * above it is decided. */
+  var games = new Map();
+  var waitingFor = { X: new Set(), O: new Set() };  // waitingFor.O: an X player is seated, waiting for an O
+  var seatOpen = { X: new Set(), O: new Set() };    // games under way whose X / O seat is empty
+  var FORFEIT = 60;                                 // seconds an empty seat stays open
+  // 27×27s known to have no open square (all taken, or closed), so searches skip them.
+  var fullBlocks = new Set();
+  var waits = [], finished = 0;
+
+  function gkey(ix, iy) { return ix + ',' + iy; }
+  function first(set) { var it = set.values().next(); return it.done ? null : it.value; }
+  function squareOpen(ix, iy) { return !games.has(gkey(ix, iy)) && !g.decidedAbove(ix, iy); }
+  // Open squares of the 27×27 (bx,by), added to `out` with their distance from (wx,wy).
+  function blockOpen(bx, by, out, wx, wy) {
+    var key = gkey(bx, by);
+    if (fullBlocks.has(key)) return;
+    if (g.decidedAbove(E.childX(bx, 4), E.childY(by, 4))) { fullBlocks.add(key); return; }
+    var n = 0;
+    for (var p = 0; p < 9; p++) {
+      var ix = E.childX(bx, p), iy = E.childY(by, p);
+      if (games.has(gkey(ix, iy))) continue;
+      var dx = centerOf(2, ix) - wx, dy = centerOf(2, iy) - wy;
+      out.push({ ix: ix, iy: iy, d: dx * dx + dy * dy }); n++;
+    }
+    if (!n) fullBlocks.add(key);
+  }
+  // Up to `want` open squares nearest the world point (wx,wy), searching outward a 27×27 at a time.
+  function openNear(wx, wy, want) {
+    var bx = upN(snap(wx), 3), by = upN(snap(wy), 3), out = [], stop = -1;
+    for (var r = 0; r <= 60; r++) {
+      if (r === 0) blockOpen(bx, by, out, wx, wy);
+      else {
+        for (var d = -r; d <= r; d++) { blockOpen(bx + d, by - r, out, wx, wy); blockOpen(bx + d, by + r, out, wx, wy); }
+        for (d = -r + 1; d <= r - 1; d++) { blockOpen(bx - r, by + d, out, wx, wy); blockOpen(bx + r, by + d, out, wx, wy); }
+      }
+      if (stop < 0 && out.length >= want) stop = r + 1;   // one more ring: a nearer square may sit just past the corner
+      if (stop >= 0 && r >= stop) break;
+    }
+    out.sort(function (a, b) { return a.d - b.d; });
+    return out.slice(0, want);
+  }
+  function nextOpen(wx, wy) { return openNear(wx, wy, 1)[0] || null; }
+  // Among the open squares nearest (wx,wy), the one that does most for `side` in its 27×27.
+  function strategicOpen(side, wx, wy) {
+    var list = openNear(wx, wy, 12), best = null, bs = -1e9;
+    for (var i = 0; i < list.length; i++) {
+      var q = list[i], pos = E.posIn(q.ix, q.iy), st = lineStats(3, up(q.ix), up(q.iy), pos, side);
+      var sc = (st.win ? 100 : 0) + (st.block ? 60 : 0) + 10 * st.build + SQUARE_WORTH[pos] + Math.random() * 6 - i;
+      if (sc > bs) { bs = sc; best = q; }
+    }
+    return best;
+  }
+  function newGame(ix, iy) {
+    var G = { ix: ix, iy: iy, key: gkey(ix, iy), state: 'new', seat: { X: null, O: null }, since: simTime,
+      n: 0, moves: [], result: null, how: '', late: false };
+    games.set(G.key, G);
+    return G;
+  }
+  // Work out a game's state from who is seated, and keep the queues in step. Returns the old state.
+  function refresh(G) {
+    var prev = G.state, x = G.seat.X, o = G.seat.O;
+    waitingFor.X.delete(G); waitingFor.O.delete(G); seatOpen.X.delete(G); seatOpen.O.delete(G);
+    if (prev === 'done' || prev === 'abandoned') return prev;
+    if (x && o) G.state = 'live';
+    else if (G.n === 0) {
+      if (!x && !o) {                                     // nobody left and nothing played: the square opens again
+        games.delete(G.key); G.state = 'gone';
+        fullBlocks.delete(gkey(up(G.ix), up(G.iy)));
+        return prev;
+      }
+      G.state = 'waiting'; waitingFor[x ? 'O' : 'X'].add(G);
+    } else if (g.decidedAbove(G.ix, G.iy)) { abandon(G); return prev; }
+    else { G.state = 'dropped'; if (!x) seatOpen.X.add(G); if (!o) seatOpen.O.add(G); }
+    if (G.state !== prev) {
+      if (prev === 'waiting' && G.state === 'live') { waits.push(simTime - G.since); if (waits.length > 300) waits.shift(); }
+      G.since = simTime;
+      if (x === you || o === you) { you.since = clock; staleStatus(); }
+    } else if (x || o) G.since = simTime;                 // someone sat down in a game both players had left: the minute starts again
+    return prev;
+  }
+  function take(p, G) {
+    G.seat[p.team] = p; p.game = G;
+    var prev = refresh(G);
+    if (G.state === 'live') wentLive(G, prev, p);
+    return G;
+  }
+  function unseat(p) {
+    var G = p.game; if (!G) return;
+    p.game = null;
+    if (G.seat[p.team] === p) G.seat[p.team] = null;
+    var prev = refresh(G), rest = G.seat.X || G.seat.O;
+    if (rest === you && prev === 'live') {
+      logLine('Your opponent left. ' + (G.state === 'dropped'
+        ? 'Their seat is open to another ' + tag(p.team) + ' player.' : 'You are waiting for a new one.'));
+    }
+  }
+  function abandon(G) {
+    G.state = 'abandoned';
+    waitingFor.X.delete(G); waitingFor.O.delete(G); seatOpen.X.delete(G); seatOpen.O.delete(G);
+    ['X', 'O'].forEach(function (s) { var p = G.seat[s]; if (p) { G.seat[s] = null; p.game = null; freed(p, G); if (p === you) staleStatus(); } });
+  }
+  // The Join button's order. (wx,wy) is where the player is: a new game is claimed near there.
+  function findGame(side, wx, wy) {
+    var G = first(seatOpen[side]) || first(waitingFor[side]);
+    if (G) return G;
+    var q = nextOpen(wx, wy);
+    return q ? newGame(q.ix, q.iy) : null;
+  }
+  function wentLive(G, prev, joiner) {
+    var opp = G.seat.X === you ? G.seat.O : G.seat.O === you ? G.seat.X : null;
+    if (!opp) return;
+    setRealTime(opp, true);
+    var mover = g.turn(G.ix, G.iy), turnText = mover === you.team ? 'Your move.' : tag(mover) + ' moves first.';
+    if (prev === 'dropped') turnText = mover === you.team ? 'Your move.' : tag(mover) + ' to move.';
+    var oo = tag(opp.team);
+    if (joiner === you) logLine(prev === 'dropped' ? 'You took the empty ' + tag(you.team) + ' seat, ' + G.n + ' moves in. ' + turnText
+      : 'You joined an ' + oo + ' player who was waiting. ' + turnText, true);
+    else logLine(prev === 'dropped' ? 'A new ' + oo + ' player took the empty seat. ' + turnText
+      : 'An ' + oo + ' player joined your game. ' + turnText, true);
+    dirty = true;
+  }
+  function finishGame(G, fx) {
+    G.state = 'done'; G.result = fx.over; G.late = !!fx.late;
+    for (var i = 0; i < fx.captures.length; i++) if (fx.captures[i].level === 2) G.how = fx.captures[i].how;
+    refresh(G); finished++;
+    var seated = [G.seat.X, G.seat.O];
+    G.seat = { X: null, O: null };
+    for (i = 0; i < fx.captures.length; i++) if (fx.captures[i].level >= 3) closeInside(fx.captures[i]);
+    seated.forEach(function (p) {
+      if (!p) return;
+      p.game = null;
+      if (p === you) yourGameOver(G, fx);
+      freed(p, G);
+    });
+  }
+  // A bigger board was decided: nothing new starts inside it.
+  function closeInside(c) {
+    var drop = [];
+    games.forEach(function (G) {
+      if (G.state !== 'waiting' && G.state !== 'dropped' && G.state !== 'live') return;
+      if (upN(G.ix, c.level - 2) !== c.ix || upN(G.iy, c.level - 2) !== c.iy) return;
+      if (G.state === 'live') G.late = true; else drop.push(G);
+    });
+    drop.forEach(function (G) {
+      if (G.state === 'dropped') { abandon(G); return; }
+      waitingFor.X.delete(G); waitingFor.O.delete(G);
+      games.delete(G.key); G.state = 'closed';
+      var p = G.seat.X || G.seat.O;
+      G.seat = { X: null, O: null };
+      if (p) { p.game = null; freed(p, G); }
+    });
+  }
+  function checkForfeits() {
+    var due = [];
+    ['X', 'O'].forEach(function (s) { seatOpen[s].forEach(function (G) {
+      if (!G.seat.X && !G.seat.O) G.since = simTime;      // both left: the minute starts when someone sits down
+      else if (simTime - G.since > FORFEIT && due.indexOf(G) < 0) due.push(G);
+    }); });
+    due.forEach(function (G) {
+      if (G.state !== 'dropped') return;
+      var fx = g.award(G.ix, G.iy, G.seat.X ? 'X' : 'O');
+      if (!fx) return;
+      noteCaptures(fx); finishGame(G, fx);
+      dirty = true;
+    });
+  }
+  // A player is out of a game (it ended, closed, or was abandoned).
+  function freed(p, G) {
+    if (p === you) {
+      if (G.state === 'closed') logLine('The ' + sz(g.decidedAbove(G.ix, G.iy) || 3) + ' around your square was decided before anyone joined, so the square closed. Join another game.', true);
+      else if (G.state === 'abandoned') logLine('Your game closed: your opponent left after the board above it was decided, so nobody needs to finish it.', true);
+      lastFx = null; hover = null; dirty = true;
+      return;
+    }
+    setRealTime(p, false);
+    if (p.bot) { removePlayer(p); return; }
+    p.walk = null; p.plan = null; p.until = pnow(p) + 0.6 + Math.random() * 2;
+  }
+
+  /* ---------- moves ---------- */
+  function afterMove(G, fx, by) {
+    G.n++;
+    G.moves.push(centerOf(0, fx.x), centerOf(0, fx.y), fx.player === 'X' ? 1 : 0);
+    if (by !== you) addBlip(fx);
+    if (G === you.game) { lastFx = fx; hover = null; hoverFx = null; }
+    var mine = G === you.game;
+    noteCaptures(fx);
+    if (fx.over) finishGame(G, fx);
+    if (mine) staleStatus();
+    dirty = true;
+  }
+
+  /* ---------- simulated players ----------
+   * Each one has a team, a cursor, and at most one game. It joins a game the same way the
+   * Join button does (now and then it claims a square that would help its team instead),
+   * waits there, and plays its moves. A few leave mid-game; new ones arrive to replace them.
+   * A player facing you runs on real time, so your game keeps a human pace at any speed. */
+  var sim = { on: false, last: 0, turn: 0, next: 0 };
+  var players = [], crowd = 0, nextId = 1;           // crowd: players other than stand-ins
+  var COUNTS = [2, 10, 24, 48, 100, 250, 500, 1000, 2000, 5000];
+  var DROP = 0.002;                                  // chance of leaving the site instead of moving
+  var crowdBtn = document.getElementById('crowd'), rateEl = document.getElementById('rate'), rateOut = document.getElementById('rateOut');
+  var countEl = document.getElementById('count'), countOut = document.getElementById('countOut');
+  function playerCount() { return COUNTS[+countEl.value] || 250; }
+  function speed() { return 0.5 * Math.pow(120, rateEl.value / 100); }
+  function showRate() {
+    var v = speed();
+    rateOut.textContent = (v < 10 ? v.toFixed(1) : Math.round(v)) + '× speed';
+    countOut.textContent = playerCount().toLocaleString() + ' players';
+  }
+  function pnow(p) { return p.rt ? clock / 1000 : simTime; }
+  // The busiest area: the board with the most player cursors in it, an 81×81 for a small
+  // crowd and a 243×243 for a big one. New players arrive there, and so does the page.
+  var hot = { L: 4, ix: 0, iy: 0, at: -1e9 };
+  function busiest() {
+    var L = players.length > 600 ? 5 : 4, count = new Map(), best = null, bn = 0;
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i], k = upN(snap(p.x), L) + ',' + upN(snap(p.y), L), n = (count.get(k) || 0) + 1;
+      count.set(k, n);
+      if (n > bn) { bn = n; best = k; }
+    }
+    if (!best) return hot;
+    var xy = best.split(',');
+    return { L: L, ix: +xy[0], iy: +xy[1] };
+  }
+  function goBusiest(ms) {
+    var b = busiest();
+    moveCamera(centerOf(b.L, b.ix), centerOf(b.L, b.iy), Math.min(W, H) / (BP[b.L] * 1.04), ms);
+  }
+  function spawnPlayer(side, bot, x, y) {
+    var p = { id: nextId++, team: side || (Math.random() < 0.5 ? 'X' : 'O'), bot: !!bot, game: null, rt: false,
+      x: x, y: y, fx: 0, fy: 0, tx: 0, ty: 0, t0: 0, dur: 0, walk: null, cell: null, plan: null, idle: false,
+      until: 0, patience: 20 + Math.random() * 40 };
+    if (x === undefined) {
+      var span = BP[hot.L];
+      p.x = centerOf(hot.L, hot.ix) + (Math.random() - 0.5) * span; p.y = centerOf(hot.L, hot.iy) + (Math.random() - 0.5) * span;
+    }
+    p.until = pnow(p) + Math.random() * 1.5;
+    players.push(p);
+    if (!bot) crowd++;
+    return p;
+  }
+  function removePlayer(p) {
+    var i = players.indexOf(p);
+    if (i >= 0) { players.splice(i, 1); if (!p.bot) crowd--; }
+  }
+  function leaveSite(p) { unseat(p); removePlayer(p); }
+  function setRealTime(p, on) {
+    if (!p || p === you || p.rt === on) return;
+    if (p.walk) { p.x = p.tx; p.y = p.ty; p.walk = null; }
+    p.rt = on; p.plan = null; p.until = pnow(p) + 0.3;
+  }
+  function glide(p, tx, ty, kind) {
+    p.fx = p.x; p.fy = p.y; p.tx = tx; p.ty = ty; p.t0 = pnow(p); p.walk = kind;
+    p.dur = Math.max(0.25, Math.min(1.6, 0.2 + Math.hypot(tx - p.x, ty - p.y) / (BP[2] * 3)));
+  }
+  // Where a player rests while it is not its move: in the margin just below its game's
+  // grid, never over a cell, so a resting cursor never looks like it is about to play.
+  function restSpot(G) {
+    return [centerOf(2, G.ix) + (Math.random() - 0.5) * BP[2] * 0.6, centerOf(2, G.iy) + BP[2] * 0.445];
+  }
+  // Advance one player. Returns true if it did something and may have more to do this frame.
+  function stepPlayer(p, lite) {
+    var t = pnow(p), G = p.game, at;
+    if (p.walk) {
+      var k = (t - p.t0) / p.dur;
+      if (k < 1) { var e = easeInOut(Math.max(0, k)); p.x = p.fx + (p.tx - p.fx) * e; p.y = p.fy + (p.ty - p.fy) * e; return false; }
+      p.x = p.tx; p.y = p.ty;
+      var kind = p.walk; p.walk = null;
+      if (kind === 'move') makeMove(p);
+      return true;
+    }
+    if (t < p.until || lite) return false;
+    if (!G) return lookForGame(p, t);
+    if (G.state === 'waiting' && !p.rt && t - G.since > p.patience) { unseat(p); p.until = t + 0.5; return false; }
+    if (G.state !== 'live' || g.turn(G.ix, G.iy) !== p.team) {   // not its move: stay put
+      p.plan = null; p.until = t + 0.3;
+      return false;
+    }
+    // Its move. It picks the move first, then may hover over one or two other legal cells
+    // as if weighing them, and goes to the one it picked. Every cell it visits is legal.
+    if (!p.plan) {
+      var m = chooseFor(p, G);
+      if (!m) { p.until = t + 0.5; return false; }
+      var legalNow = g.gameMoves(G.ix, G.iy), n = Math.random() < 0.45 ? 0 : 1 + ((Math.random() * 2) | 0);
+      p.plan = [];
+      for (var i = 0; i < n && legalNow.length > 1; i++) p.plan.push(legalNow[(Math.random() * legalNow.length) | 0]);
+      p.plan.push(m); p.cell = m;
+      p.until = t + (p.rt ? 0.2 + Math.random() * 0.4 : 0.2 + Math.random() * 1.2);
+      return false;
+    }
+    var next = p.plan.shift();
+    if (p.plan.length) {             // a cell it is only looking at: go there and pause
+      glide(p, centerOf(0, next.x), centerOf(0, next.y), 'look');
+      p.until = p.t0 + p.dur + (p.rt ? 0.2 + Math.random() * 0.35 : 0.25 + Math.random() * 0.7);
+      return false;
+    }
+    p.plan = null;
+    glide(p, centerOf(0, next.x), centerOf(0, next.y), 'move');
+    return true;
+  }
+  function lookForGame(p, t) {
+    var q = Math.random() < 0.12 ? strategicOpen(p.team, p.x, p.y) : null;
+    var G = q ? newGame(q.ix, q.iy) : findGame(p.team, p.x, p.y);
+    if (!G) { p.idle = true; p.until = t + 1.5 + Math.random(); return false; }
+    p.idle = false; take(p, G);
+    var at = restSpot(G); glide(p, at[0], at[1], 'arrive');
+    return true;
+  }
+  function makeMove(p) {
+    var G = p.game, m = p.cell;
+    p.until = pnow(p) + 0.15;
+    if (!G || G.state !== 'live' || g.turn(G.ix, G.iy) !== p.team) return;
+    var L = g.legal(m.x, m.y);
+    if (!L.ok || L.player !== p.team) return;       // never plays a cell that is not a legal move
+    if (Math.random() < (p.rt ? DROP / 2 : DROP)) { leaveSite(p); return; }
+    var fx = g.play(m.x, m.y);
+    if (fx) afterMove(G, fx, p);
+  }
+  function chooseFor(p, G) {
+    var ms = g.gameMoves(G.ix, G.iy);
+    if (!ms.length) return null;
+    if (p.rt) return chooseMove(ms, p.team, G);
+    var best = null, bs = -1e9;
+    for (var i = 0; i < ms.length; i++) { var v = moveValue(ms[i], p.team) + Math.random() * 24; if (v > bs) { bs = v; best = ms[i]; } }
+    return best;
+  }
+  function resizePlayers() {
+    var n = playerCount();
+    for (var i = players.length - 1; i >= 0 && crowd > n; i--) {
+      var p = players[i];
+      if (!p.bot && !(p.game && p.game === you.game)) leaveSite(p);
+    }
+    while (crowd < n) spawnPlayer();
+    dirty = true;
+  }
+  function startSim() {
+    sim.on = true; sim.last = performance.now(); sim.next = simTime;
+    resizePlayers();
+    crowdBtn.setAttribute('aria-pressed', 'true'); crowdBtn.textContent = 'Stop players';
+  }
+  function stopSim() {
+    sim.on = false;
+    crowdBtn.setAttribute('aria-pressed', 'false'); crowdBtn.textContent = 'Start players';
+  }
+  function simTick(now) {
+    var dt = Math.min(0.1, (now - sim.last) / 1000); sim.last = now;
+    simTime += dt * speed();
+    if (simTime - hot.at > 3 && players.length > 20) { var b = busiest(); hot.L = b.L; hot.ix = b.ix; hot.iy = b.iy; hot.at = simTime; }
+    // Players who left are replaced by new arrivals.
+    for (var a = 0; a < 2 && crowd < playerCount() && simTime >= sim.next; a++) spawnPlayer();
+    if (simTime >= sim.next) sim.next = simTime + 0.05;
+    // Choosing a move is the costly part. Each frame gets a few milliseconds of it; once that
+    // is spent, the rest only keep their cursors moving and choose on a later frame.
+    var n = players.length, start = sim.turn % (n || 1), t0 = performance.now(), lite = false;
+    for (var j = 0; j < n; j++) {
+      var p = players[(start + j) % n]; if (!p) continue;
+      var guard = 3; while (guard-- && stepPlayer(p, lite && !p.rt)) {}
+      if (!lite && (j & 15) === 15 && performance.now() - t0 > 9) { lite = true; sim.turn = start + j + 1; }
+    }
+    checkForfeits();
+  }
+  function seedGames(n, wx, wy) {
+    silent = true;
+    for (var i = 0; i < n; i++) {
+      var q = nextOpen(wx + (Math.random() - 0.5) * BP[3], wy + (Math.random() - 0.5) * BP[3]); if (!q) break;
+      var G = newGame(q.ix, q.iy); G.state = 'live';
+      for (var guard = 0; guard < 90 && G.state === 'live'; guard++) {
+        var ms = g.gameMoves(G.ix, G.iy), side = g.turn(G.ix, G.iy), best = null, bs = -1e9;
+        for (var j = 0; j < ms.length; j++) { var v = moveValue(ms[j], side) + Math.random() * 30; if (v > bs) { bs = v; best = ms[j]; } }
+        if (!best) break;
+        afterMove(G, g.play(best.x, best.y), null);
+      }
+    }
+    silent = false;
+    g.trimHistory(0);
+  }
+
+  /* ---------- you ---------- */
+  var you = { id: 0, team: loadTeam(), game: null, since: 0 };
+  var lastFx = null, hover = null, hoverFx = null, mouse = null;
+  function loadTeam() {
+    try { var t = localStorage.getItem('ittt-team'); if (t === 'X' || t === 'O') return t; } catch (e) {}
+    var pick = Math.random() < 0.5 ? 'X' : 'O';
+    saveTeam(pick);
+    return pick;
+  }
+  function saveTeam(t) { try { localStorage.setItem('ittt-team', t); } catch (e) {} }
+  function yourOpponent() { var G = you.game; return G ? G.seat[other(you.team)] : null; }
+  function squareName(ix, iy) { return 'the ' + POS[E.posIn(ix, iy)] + ' square of its 27×27'; }
+  function seatYou(G) {
+    var was = G.state;
+    lastFx = null; hover = null; hoverFx = null;
+    take(you, G);
+    you.since = clock;
+    if (was === 'new') logLine('You claimed ' + squareName(G.ix, G.iy) + ' and are waiting for an ' + tag(other(you.team)) + ' player.', true);
+    flyToGame();
+    dirty = true; renderPanel();
+  }
+  function joinGame() {
+    if (you.game) { flyToGame(); return; }
+    var G = findGame(you.team, view.cx, view.cy);
+    if (!G) { setStatus('There are no open squares near here.', true); return; }
+    seatYou(G);
+  }
+  function leaveGame() {
+    var G = you.game; if (!G) return;
+    var st = G.state, opp = yourOpponent();
+    unseat(you); lastFx = null; staleStatus();
+    if (opp) setRealTime(opp, false);
+    logLine(st === 'waiting' ? 'You stopped waiting. The square is open again.'
+      : G.state === 'abandoned' ? 'You left your game. The board above it was already decided, so the game closed.'
+      : 'You left your game. Your seat is open to another ' + tag(you.team) + ' player.');
+    dirty = true; renderPanel();
+  }
+  function flyToGame() {
+    var G = you.game; if (!G) return;
+    moveCamera(centerOf(2, G.ix), centerOf(2, G.iy), Math.min(W, H) / (BP[2] * 1.12), 900);
+  }
+  // Mockup only: if nobody turns up, a stand-in opponent joins so the game can be tried.
+  function standIn() {
+    var G = you.game;
+    if (!G || (G.state !== 'waiting' && G.state !== 'dropped')) return;
+    var side = other(you.team);
+    if (G.seat[side] || clock - you.since < (sim.on ? 6000 : 2200)) return;
+    take(spawnPlayer(side, true, centerOf(2, G.ix) + BP[2] * 0.9, centerOf(2, G.iy) - BP[2] * 0.6), G);
+  }
+  function whyNot(L) {
+    if (L.reason === 'taken') return 'That cell is taken.';
+    if (L.reason === 'over') return 'That 3×3 is already decided (' + L.w + ').';
+    if (L.reason === 'sent') return 'You must play in the ' + POS[L.pos] + ' 3×3.';
+    return 'You cannot play there.';
+  }
+  function tryYourMove(x, y) {
+    var G = you.game;
+    if (G.state !== 'live') { setStatus(meStatus(), true); return; }
+    if (g.turn(G.ix, G.iy) !== you.team) { setStatus('It is ' + other(you.team) + '\'s move.', true); return; }
+    var L = g.legal(x, y);
+    if (!L.ok) { setStatus(whyNot(L), true); return; }
+    afterMove(G, g.play(x, y), you);
+  }
+  function countIn(k, ix, iy) {
+    var t = { X: 0, O: 0 };
+    for (var p = 0; p < 9; p++) { var v = g.childValue(k, ix, iy, p); if (v) t[v]++; }
+    return t;
+  }
+  function yourGameOver(G, fx) {
+    var win = G.result === you.team, top = null, i;
+    for (i = 0; i < fx.captures.length; i++) if (fx.captures[i].level >= 3) top = fx.captures[i];
+    var how = G.how === 'forfeit' ? (win ? 'Your opponent left and nobody took the seat.' : '')
+      : G.how === 'count' ? 'No line, so it went to whoever held more 3×3s.' : '';
+    var where;
+    if (fx.late) where = 'The ' + sz(fx.late) + ' around it was already decided, so this result changes nothing higher up.';
+    else if (top) where = 'That won the ' + sz(top.level) + ' for ' + G.result + (top.level < LMAX ? ', which is now ' + G.result + '\'s square in its ' + sz(top.level + 1) : '') + '.';
+    else { var t = countIn(3, up(G.ix), up(G.iy)); where = 'The 9×9 is now ' + G.result + '\'s square in its 27×27, which stands X ' + t.X + ', O ' + t.O + '.'; }
+    showBanner(win ? 'You won this game' : 'You lost this one', [how, where].filter(Boolean).join(' '));
+    logLine((win ? 'You won' : 'You lost') + ' your game. ' + where, true);
+    if (!fx.late && !silent) addPop({ level: 2, ix: G.ix, iy: G.iy }, G.result);
+    // Pull back to show where the result landed.
+    var L = top ? Math.min(LMAX, top.level + 1) : 3, ix = upN(G.ix, L - 2), iy = upN(G.iy, L - 2);
+    setTimeout(function () { if (!you.game) moveCamera(centerOf(L, ix), centerOf(L, iy), Math.min(W, H) / (BP[L] * 1.08), 1600); }, calm ? 0 : 900);
+  }
+  function switchTeam() {
+    if (you.game) return;
+    you.team = other(you.team); saveTeam(you.team);
+    logLine('Mockup: you switched to team ' + tag(you.team) + '.');
+    renderPanel(); dirty = true;
+  }
+
+  /* ---------- AI ----------
+   * Scores a move by what it does for the 3×3 and, if it wins the 3×3, for the 9×9. A player
+   * facing you also subtracts the best reply it would hand you. */
+  var SQUARE_WORTH = [2, 1, 2, 1, 3, 1, 2, 1, 2];
+  // What taking square `pos` of the level-k board (ix,iy) does for `side`, read before the move.
+  function lineStats(k, ix, iy, pos, side) {
+    var opp = other(side), s = { win: false, block: false, build: 0 };
+    for (var i = 0; i < 8; i++) {
+      var L = E.LINES[i]; if (L.indexOf(pos) < 0) continue;
+      var mine = 0, theirs = 0;
+      for (var q = 0; q < 3; q++) {
+        if (L[q] === pos) continue;
+        var v = g.childValue(k, ix, iy, L[q]);
+        if (v === side) mine++; else if (v === opp) theirs++;
+      }
+      if (mine === 2) s.win = true;
+      if (theirs === 2) s.block = true;
+      if (mine === 1 && !theirs) s.build++;
+    }
+    return s;
+  }
+  function moveValue(m, side) {
+    var bx = up(m.x), by = up(m.y), pos = E.posIn(m.x, m.y);
+    var s1 = lineStats(1, bx, by, pos, side);
+    var v = SQUARE_WORTH[pos] + 5 * s1.build + (s1.block ? 30 : 0);
+    if (s1.win) {             // winning the 3×3 is a move on the 9×9: score it there too
+      var bpos = E.posIn(bx, by), s2 = lineStats(2, up(bx), up(by), bpos, side);
+      v += 100 + 8 * SQUARE_WORTH[bpos] + 30 * s2.build + (s2.block ? 80 : 0) + (s2.win ? 1500 : 0);
+    }
+    return v;
+  }
+  function chooseMove(moves, side, G) {
+    var opp = other(side), i, j;
+    for (i = 0; i < moves.length; i++) moves[i].v = moveValue(moves[i], side);
+    moves.sort(function (a, b) { return b.v - a.v; });
+    var best = null, top = Math.min(moves.length, 12);
+    for (i = 0; i < top; i++) {
+      var m = moves[i], fx = g.play(m.x, m.y);
+      if (!fx) continue;
+      var worst = 0;
+      if (!fx.over) {
+        var rep = g.gameMoves(G.ix, G.iy);
+        for (j = 0; j < rep.length; j++) worst = Math.max(worst, moveValue(rep[j], opp));
+        if (fx.send && fx.send.free) worst += 12;     // handed them a free choice of 3×3
+      }
+      g.undo();
+      m.score = m.v - 0.85 * worst + Math.random();
+      if (!best || m.score > best.score) best = m;
+    }
+    return best;
+  }
+
+  /* ---------- effects ---------- */
+  function showBanner(title, text) {
+    bannerEl.innerHTML = '<b>' + title + '</b><span>' + text + '</span>';
+    bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
+  }
+  function addBlip(fx) {
+    if (calm || silent || blips.length > 2400) return;
+    blips.push(centerOf(0, fx.x), centerOf(0, fx.y), fx.player === 'X' ? 1 : 0, clock);
+  }
+  function drawBlips() {
+    var keep = 0, s = view.s;
+    ctx.lineWidth = 1.5;
+    for (var i = 0; i < blips.length; i += 4) {
+      var bx = blips[i], by = blips[i + 1], side = blips[i + 2], born = blips[i + 3], t = (clock - born) / 450;
+      if (t >= 1) continue;
+      blips[keep] = bx; blips[keep + 1] = by; blips[keep + 2] = side; blips[keep + 3] = born; keep += 4;
+      var cx = SX(bx), cy = SY(by);
+      if (cx < -30 || cy < -30 || cx > W + 30 || cy > H + 30) continue;
+      ctx.globalAlpha = 0.85 * (1 - t); ctx.strokeStyle = side ? C.x : C.o;
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, s * 0.45) + Math.max(5, s * 0.7) * easeOut(t), 0, Math.PI * 2); ctx.stroke();
+    }
+    blips.length = keep; ctx.globalAlpha = 1;
+  }
+  function addPop(c, side) {
+    if (calm || anims.length > 150) return;
+    anims.push({ kind: 'pop', X: centerOf(c.level, c.ix), Y: centerOf(c.level, c.iy), size: 3 * BP[c.level - 1], side: side, t0: clock, dur: 520 });
+  }
+  // The first board of a new size is won: that layer of the map has started.
+  function startUnlock(c, side) {
+    var depth = c.level + 1;
+    showBanner('Depth ' + depth + ' unlocked', tag(side) + ' won the first ' + sz(c.level) + '. The ' + sz(depth) + ' boards are now in play.');
+    logLine('<b>Depth ' + depth + ' unlocked</b>: first ' + sz(c.level) + ' won by ' + tag(side), true);
+    if (depth > LMAX) return;
+    var PX = centerOf(depth, up(c.ix)), PY = centerOf(depth, up(c.iy));
+    var bpx = BP[depth] * view.s, bx = SX(PX), by = SY(PY);
+    var inView = bx - bpx / 2 >= 0 && by - bpx / 2 >= 0 && bx + bpx / 2 <= W && by + bpx / 2 <= H;
+    if (!you.game && players.length <= 100 && (!inView || bpx < 0.25 * Math.min(W, H))) moveCamera(PX, PY, Math.min(W, H) / (BP[depth] * 1.1), 1300);
+    if (calm) return;
+    var parts = [];
+    for (var i = 0; i < 30; i++) parts.push(Math.random() * Math.PI * 2, 0.5 + Math.random() * 1.4, 3 + Math.random() * 5);
+    anims.push({ kind: 'unlock', level: c.level, X: centerOf(c.level, c.ix), Y: centerOf(c.level, c.iy), PX: PX, PY: PY,
+      side: side, t0: clock, dur: 3000, parts: parts });
+  }
+  function noteCaptures(fx) {
+    for (var i = 0; i < fx.captures.length; i++) {
+      var c = fx.captures[i];
+      if (c.level < 2) continue;
+      if (c.level > unlocked) { unlocked = c.level; if (!silent && c.level >= 3) { startUnlock(c, c.side); continue; } }
+      if (silent) continue;
+      addPop(c, c.side);
+      if (c.level >= 4) logLine(tag(c.side) + ' wins an ' + sz(c.level) + (c.how === 'count' ? ' on squares held' : ''), true);
+    }
+  }
+  function drawAnims() {
+    var s = view.s, keep = [], i, j;
+    for (i = 0; i < anims.length; i++) {
+      var a = anims[i], t = (clock - a.t0) / a.dur;
+      if (t >= 1) continue;
+      keep.push(a);
+      var cx = SX(a.X), cy = SY(a.Y), col = team(a.side);
+      if (a.kind === 'pop') {
+        var e = easeOut(t), size = a.size * s * (1 + 0.45 * e);
+        if (offscreen(cx, cy, size) || size < 6) continue;
+        ctx.globalAlpha = 1 - t; ctx.strokeStyle = col; ctx.lineWidth = 1 + 3 * (1 - t);
+        ctx.strokeRect(cx - size / 2, cy - size / 2, size, size);
+        continue;
+      }
+      var sec = (clock - a.t0) / 1000, board = 3 * BP[a.level - 1] * s;
+      // 1. the won board flashes
+      ctx.globalAlpha = 0.6 * unit(1 - sec / 0.9); ctx.fillStyle = col; fillSquare(cx, cy, board);
+      // 2. rings travel out from it
+      for (j = 0; j < 3; j++) {
+        var rt = (sec - j * 0.2) / 1.2; if (rt <= 0 || rt >= 1) continue;
+        ctx.globalAlpha = 0.85 * (1 - rt); ctx.strokeStyle = col; ctx.lineWidth = 1 + 5 * (1 - rt);
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(10, board) * (0.55 + 2.2 * easeOut(rt)), 0, Math.PI * 2); ctx.stroke();
+      }
+      // 3. sparks
+      var pt = unit(sec / 1.4);
+      ctx.fillStyle = col; ctx.globalAlpha = 1 - pt;
+      for (j = 0; j < a.parts.length; j += 3) {
+        var d = Math.max(24, board) * a.parts[j + 1] * easeOut(pt) * 1.3, ps = a.parts[j + 2] * (1 - 0.5 * pt);
+        ctx.fillRect(cx + Math.cos(a.parts[j]) * d - ps / 2, cy + Math.sin(a.parts[j]) * d - ps / 2, ps, ps);
+      }
+      // 4. the next board up draws its grid in, glowing, then settles
+      var gt = unit((sec - 0.5) / 1.1);
+      if (gt > 0) {
+        var pcx = SX(a.PX), pcy = SY(a.PY), off = BP[a.level] * s / 2, half = BP[a.level] * s * 1.5 * easeOut(gt);
+        ctx.globalAlpha = unit((3 - sec) / 0.9);
+        ctx.strokeStyle = C.send; ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(3, Math.min(11, 2 + 1.6 * Math.log(BP[a.level] * s * 3 / 30) / Math.log(B)));
+        ctx.shadowColor = C.send; ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.moveTo(pcx - off, pcy - half); ctx.lineTo(pcx - off, pcy + half);
+        ctx.moveTo(pcx + off, pcy - half); ctx.lineTo(pcx + off, pcy + half);
+        ctx.moveTo(pcx - half, pcy - off); ctx.lineTo(pcx + half, pcy - off);
+        ctx.moveTo(pcx - half, pcy + off); ctx.lineTo(pcx + half, pcy + off);
+        ctx.stroke(); ctx.shadowBlur = 0;
+      }
+    }
+    ctx.globalAlpha = 1;
+    anims = keep;
+  }
+
+  /* ---------- drawing ---------- */
+  var gridAt = [], wonAt = [], seen = [];
+  for (var li = 0; li <= LMAX; li++) { gridAt.push([]); wonAt.push([]); }
+  function fillSquare(cx, cy, size) {   // screen-space square by center, snapped to pixels
+    var x0 = Math.max(0, Math.round(cx - size / 2)), y0 = Math.max(0, Math.round(cy - size / 2));
+    var x1 = Math.min(W, Math.round(cx + size / 2)), y1 = Math.min(H, Math.round(cy + size / 2));
+    if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  function offscreen(cx, cy, size) {
+    return cx - size / 2 > W || cy - size / 2 > H || cx + size / 2 < 0 || cy + size / 2 < 0;
+  }
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+  // One pass over every board on screen. Paints closed areas and whose-turn tints, and
+  // collects the grids, decided boards and games with moves to draw afterwards.
+  //   closed: a bigger board around this one is decided, so no new game starts here.
+  function walk(k, ix, iy, X, Y, closed) {
+    var s = view.s, spx = BP[k] * s, cx = SX(X), cy = SY(Y);
+    if (offscreen(cx, cy, spx)) return;
+    var rec = g.peek(k, ix, iy);
+    if (k === 2) { drawSquare(ix, iy, X, Y, cx, cy, spx, rec, closed); return; }
+    var won = rec ? rec.w : null, child = BP[k - 1];
+    if (won) { ctx.fillStyle = C.frozen; fillSquare(cx, cy, spx); wonAt[k].push(won, X, Y); closed = true; }
+    if (3 * child * s >= 9) gridAt[k].push(X, Y);
+    if (child * s < (rec ? 2.2 : 10.5)) {
+      if (closed && !won) { ctx.fillStyle = C.frozen; fillSquare(cx, cy, spx); }
+      return;
+    }
+    for (var p = 0; p < 9; p++) {
+      walk(k - 1, E.childX(ix, p), E.childY(iy, p), X + ((p % 3) - 1) * child, Y + (((p / 3) | 0) - 1) * child, closed);
+    }
+  }
+  function drawSquare(ix, iy, X, Y, cx, cy, spx, rec, closed) {
+    var s = view.s, G = games.get(gkey(ix, iy)), won = rec ? rec.w : null;
+    var going = G && (G.state === 'live' || G.state === 'dropped');
+    if (won) { ctx.fillStyle = C.frozen; fillSquare(cx, cy, spx); wonAt[2].push(won, X, Y); }
+    else if ((closed && !going) || (G && G.state === 'abandoned')) { ctx.fillStyle = C.frozen; fillSquare(cx, cy, spx); }
+    if (G && G.moves.length) seen.push(G);
+    if (3 * BP[1] * s >= 9) gridAt[2].push(X, Y);
+    if (BP[1] * s < (rec ? 2.2 : 10.5)) return;
+    var tint = null, a = -1;
+    if (G && G.state === 'live' && rec && !won) { tint = team(rec.t); a = g.activeChild(ix, iy); }
+    for (var p = 0; p < 9; p++) {
+      var X1 = X + ((p % 3) - 1) * BP[1], Y1 = Y + (((p / 3) | 0) - 1) * BP[1];
+      var c1x = SX(X1), c1y = SY(Y1), sp1 = BP[1] * s;
+      if (offscreen(c1x, c1y, sp1)) continue;
+      var r1 = rec ? g.peek(1, E.childX(ix, p), E.childY(iy, p)) : null;
+      if (r1 && r1.w) { if (!won) { ctx.fillStyle = C.frozen; fillSquare(c1x, c1y, sp1); } wonAt[1].push(r1.w, X1, Y1); }
+      else if (tint && (a < 0 || a === p)) { ctx.globalAlpha = 0.2; ctx.fillStyle = tint; fillSquare(c1x, c1y, sp1); ctx.globalAlpha = 1; }
+      if (3 * s >= 9) gridAt[1].push(X1, Y1);
+    }
+  }
+  function strokeX(cx, cy, r) {
+    ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
+    ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
+  }
+  function drawGameCells() {
+    var s = view.s; if (s < 1.2 || !seen.length) return;
+    var i, j, M, cx, cy, pass;
+    if (s >= 9) {
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.1);
+      for (pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? C.o : C.x; ctx.beginPath();
+        for (i = 0; i < seen.length; i++) {
+          M = seen[i].moves;
+          for (j = 0; j < M.length; j += 3) {
+            if (M[j + 2] === pass) continue;          // pass 0 draws X (1), pass 1 draws O (0)
+            cx = SX(M[j]); cy = SY(M[j + 1]);
+            if (cx < -s || cy < -s || cx > W + s || cy > H + s) continue;
+            if (pass) { ctx.moveTo(cx + s * 0.28, cy); ctx.arc(cx, cy, s * 0.28, 0, Math.PI * 2); } else strokeX(cx, cy, s * 0.26);
+          }
+        }
+        ctx.stroke();
+      }
+    } else {
+      var d = s * 0.7;
+      for (pass = 0; pass < 2; pass++) {
+        ctx.fillStyle = pass ? C.o : C.x;
+        for (i = 0; i < seen.length; i++) {
+          M = seen[i].moves;
+          for (j = 0; j < M.length; j += 3) {
+            if (M[j + 2] === pass) continue;
+            cx = SX(M[j]); cy = SY(M[j + 1]);
+            if (cx < -2 || cy < -2 || cx > W + 2 || cy > H + 2) continue;
+            ctx.fillRect(cx - d / 2, cy - d / 2, d, d);
+          }
+        }
+      }
+    }
+  }
+  // The tic-tac-toe grid of every visible level-k board: two lines each way.
+  function drawGrids(k) {
+    var list = gridAt[k]; if (!list.length) return;
+    var s = view.s, off = BP[k - 1] * s / 2, half = BP[k - 1] * s * 1.5;
+    ctx.lineWidth = Math.max(1, Math.min(7, 0.75 + 1.1 * Math.log(half * 2 / 30) / Math.log(B)));
+    ctx.strokeStyle = C.ink; ctx.lineCap = 'round';
+    ctx.globalAlpha = k === 1 ? 0.5 : 0.9;
+    var inset = ctx.lineWidth / 2;
+    ctx.beginPath();
+    for (var i = 0; i < list.length; i += 2) {
+      var cx = SX(list[i]), cy = SY(list[i + 1]);
+      ctx.moveTo(cx - off, cy - half + inset); ctx.lineTo(cx - off, cy + half - inset);
+      ctx.moveTo(cx + off, cy - half + inset); ctx.lineTo(cx + off, cy + half - inset);
+      ctx.moveTo(cx - half + inset, cy - off); ctx.lineTo(cx + half - inset, cy - off);
+      ctx.moveTo(cx - half + inset, cy + off); ctx.lineTo(cx + half - inset, cy + off);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  function drawWon(k) {
+    var list = wonAt[k]; if (!list.length) return;
+    var size = 3 * BP[k - 1] * view.s;
+    for (var i = 0; i < list.length; i += 3) {
+      var w = list[i], cx = SX(list[i + 1]), cy = SY(list[i + 2]), col = team(w);
+      ctx.globalAlpha = 0.7; ctx.fillStyle = C.surface; fillSquare(cx, cy, size);
+      ctx.globalAlpha = size < 10 ? 0.7 : 0.24; ctx.fillStyle = col; fillSquare(cx, cy, size);
+      if (size >= 10) {
+        ctx.globalAlpha = 0.92; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, size * 0.085);
+        ctx.beginPath();
+        if (w === 'X') strokeX(cx, cy, size * 0.3); else ctx.arc(cx, cy, size * 0.31, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+  function label(text, x, y, bg, ink) {
+    ctx.font = '600 11px ' + bodyFont;
+    var w = ctx.measureText(text).width + 12, h = 18;
+    x = Math.max(4, Math.min(W - w - 4, x)); y = Math.max(4, Math.min(H - h - 4, y));
+    ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = ink; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 6, y + h / 2 + 0.5);
+  }
+  function chip(text, x, y) { label(text, x, y, C.send, '#1d1500'); }
+  // Games waiting for a player: a pulsing outline in the waiting player's color, and a
+  // dashed one in the needed team's color where a seat is empty mid-game.
+  function drawLobby() {
+    var s = view.s, size = 3 * BP[1] * s * 1.07, pulse = calm ? 1 : 0.6 + 0.4 * Math.sin(clock / 260), labels = [];
+    function each(set, need, empty) {
+      set.forEach(function (G) {
+        if (G === you.game) return;
+        var cx = SX(centerOf(2, G.ix)), cy = SY(centerOf(2, G.iy));
+        if (offscreen(cx, cy, Math.max(size, 8) + 40)) return;
+        var col = team(empty ? need : other(need));
+        if (size < 9) {
+          ctx.globalAlpha = empty ? 0.9 : pulse; ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.5, size * 0.4), 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1; return;
+        }
+        ctx.globalAlpha = 0.1; ctx.fillStyle = col; fillSquare(cx, cy, size);
+        ctx.globalAlpha = empty ? 1 : pulse; ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1.5, Math.min(4, size * 0.03)); ctx.setLineDash(empty ? [7, 5] : []);
+        rr(cx - size / 2, cy - size / 2, size, size, Math.min(10, size * 0.08)); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha = 1;
+        if (size >= 70) labels.push(empty ? 'needs an ' + need : other(need) + ' waiting', cx - size / 2, cy - size / 2 - 22, col);
+      });
+    }
+    each(waitingFor.X, 'X', false); each(waitingFor.O, 'O', false);
+    each(seatOpen.X, 'X', true); each(seatOpen.O, 'O', true);
+    for (var i = 0; i < labels.length && i < 80; i += 4) label(labels[i], labels[i + 1], labels[i + 2], labels[i + 3], C.panel);
+  }
+  function drawYourGame() {
+    var G = you.game; if (!G) return;
+    var s = view.s, gx = centerOf(2, G.ix), gy = centerOf(2, G.iy), cx = SX(gx), cy = SY(gy), size = 3 * BP[1] * s * 1.07;
+    ctx.strokeStyle = C.send; ctx.lineWidth = size < 30 ? 2.5 : 3.5;
+    if (size < 9) { ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.stroke(); }
+    else { rr(cx - size / 2, cy - size / 2, size, size, Math.min(10, size * 0.08)); ctx.stroke(); }
+    if (size >= 70) chip(G.state === 'live' ? 'your game' : 'your game: waiting', cx - size / 2, cy - size / 2 - 23);
+    if (s < 4 || G.state !== 'live') return;
+    var mine = g.turn(G.ix, G.iy) === you.team, i;
+    if (lastFx && s >= 5) {          // the last move in your game
+      var lx = SX(centerOf(0, lastFx.x)), ly = SY(centerOf(0, lastFx.y));
+      ctx.strokeStyle = C.send; ctx.lineWidth = 2; ctx.strokeRect(lx - s / 2 + 1.5, ly - s / 2 + 1.5, s - 3, s - 3);
+    }
+    if (mine) {                      // where you may play
+      var a = g.activeChild(G.ix, G.iy);
+      ctx.strokeStyle = C.send; ctx.lineWidth = 2.5;
+      for (i = 0; i < 9; i++) {
+        if ((a >= 0 && a !== i) || g.childValue(2, G.ix, G.iy, i)) continue;
+        var bx = SX(centerOf(1, E.childX(G.ix, i))), by = SY(centerOf(1, E.childY(G.iy, i))), bs = 3 * s * 1.1;
+        rr(bx - bs / 2, by - bs / 2, bs, bs, Math.min(8, bs * 0.08)); ctx.stroke();
+      }
+      if (hoverFx) drawSend(hoverFx, true);
+    } else if (lastFx) drawSend(lastFx, false);
+  }
+  // Where a move sends the opponent: one 3×3, or the whole 9×9 when that 3×3 is decided.
+  function drawSend(fx, ghost) {
+    var s = view.s, cx = SX(centerOf(0, fx.x)), cy = SY(centerOf(0, fx.y));
+    if (ghost && s >= 9) {
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = team(fx.player); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.1);
+      ctx.beginPath();
+      if (fx.player === 'X') strokeX(cx, cy, s * 0.26); else ctx.arc(cx, cy, s * 0.28, 0, Math.PI * 2);
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (!fx.send) return;
+    var size, tx, ty;
+    if (fx.send.free) { size = 3 * BP[1] * s * 1.0; tx = SX(centerOf(2, fx.ix)); ty = SY(centerOf(2, fx.iy)); }
+    else { size = 3 * s * 1.1; tx = SX(centerOf(1, E.childX(fx.ix, fx.send.pos))); ty = SY(centerOf(1, E.childY(fx.iy, fx.send.pos))); }
+    ctx.strokeStyle = C.send; ctx.lineWidth = 2.5; ctx.setLineDash(ghost ? [8, 5] : []);
+    rr(tx - size / 2, ty - size / 2, size, size, Math.min(10, size * 0.08)); ctx.stroke();
+    ctx.setLineDash([]);
+    var opp = other(fx.player);
+    if (ghost && size >= 30) chip(fx.send.free ? opp + ' may then play in any open 3×3' : opp + ' must then play here', tx - size / 2, ty + size / 2 + 5);
+  }
+  // Each player is a small pointer in its team's color; dimmed while it has no game.
+  function drawPlayers() {
+    var q = players.length > 1500 ? 0.55 : players.length > 300 ? 0.7 : 1;
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i], x = SX(p.x), y = SY(p.y);
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      ctx.globalAlpha = p.idle ? 0.4 : 1;
+      var r = p.game && p.game === you.game ? 1.25 : q;
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x, y + 14 * r); ctx.lineTo(x + 3.8 * r, y + 10.6 * r); ctx.lineTo(x + 6.4 * r, y + 16 * r);
+      ctx.lineTo(x + 8.8 * r, y + 14.9 * r); ctx.lineTo(x + 6.3 * r, y + 9.6 * r); ctx.lineTo(x + 11 * r, y + 9.6 * r); ctx.closePath();
+      ctx.fillStyle = team(p.team); ctx.fill();
+      ctx.lineWidth = 1.25 * r; ctx.strokeStyle = C.surface; ctx.lineJoin = 'round'; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1; ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
+    for (var k = 0; k <= LMAX; k++) { gridAt[k].length = 0; wonAt[k].length = 0; }
+    seen.length = 0;
+    walk(LMAX, 0, 0, 0, 0, false);
+    drawGameCells();
+    for (k = 1; k <= LMAX; k++) { drawGrids(k); drawWon(k); }
+    drawLobby();
+    drawAnims();
+    if (blips.length) drawBlips();
+    drawYourGame();
+    if (players.length) drawPlayers();
+  }
+
+  /* ---------- panel ---------- */
+  var joinBtn = document.getElementById('join'), leaveBtn = document.getElementById('leave'), gotoBtn = document.getElementById('goto');
+  var switchBtn = document.getElementById('switch'), meEl = document.getElementById('me');
+  function meStatus() {
+    var G = you.game, opp = other(you.team);
+    if (!G) return 'You are not in a game. Join one, or click an open square on the map to claim it.';
+    var secs = Math.floor((clock - you.since) / 1000) + ' s';
+    if (G.state === 'waiting') return 'Waiting on your square for an ' + opp + ' player… ' + secs;
+    if (G.state === 'dropped') return 'Your opponent left. Waiting for another ' + opp + ' player to take their seat… ' + secs;
+    var mine = g.turn(G.ix, G.iy) === you.team, a = g.activeChild(G.ix, G.iy);
+    var t = 'Playing ' + you.team + ' against an ' + opp + ' player, move ' + (G.n + 1) + '. ';
+    t += mine ? (a < 0 ? 'Your move: any open 3×3.' : 'Your move: the ' + POS[a] + ' 3×3.') : opp + ' is thinking.';
+    if (G.late) t += ' The board above this game is already decided, so the result will not count higher up.';
+    return t;
+  }
+  function renderPanel() {
+    var G = you.game;
+    var badge = document.getElementById('badge');
+    badge.textContent = you.team; badge.style.color = team(you.team);
+    document.getElementById('teamText').innerHTML = 'You are on team ' + tag(you.team) + '.';
+    meEl.textContent = meStatus();
+    joinBtn.hidden = !!G; gotoBtn.hidden = leaveBtn.hidden = !G;
+    leaveBtn.textContent = G && G.state === 'waiting' ? 'Stop waiting' : 'Leave game';
+    switchBtn.disabled = !!G;
+
+    var c = { live: 0, dropped: 0, done: 0 };
+    games.forEach(function (Gm) { if (c[Gm.state] !== undefined) c[Gm.state]++; });
+    document.getElementById('lobby').innerHTML = '<table><tbody>' +
+      '<tr><td>Games being played</td><td>' + c.live.toLocaleString() + '</td></tr>' +
+      '<tr><td>' + tag('X') + ' players waiting for an O</td><td>' + waitingFor.O.size.toLocaleString() + '</td></tr>' +
+      '<tr><td>' + tag('O') + ' players waiting for an X</td><td>' + waitingFor.X.size.toLocaleString() + '</td></tr>' +
+      '<tr><td>Games that lost a player</td><td>' + c.dropped.toLocaleString() + '</td></tr>' +
+      '<tr><td>Games finished</td><td>' + c.done.toLocaleString() + '</td></tr></tbody></table>';
+    var nx = 0, i;
+    for (i = 0; i < players.length; i++) if (players[i].team === 'X') nx++;
+    var avg = 0; for (i = 0; i < waits.length; i++) avg += waits[i];
+    document.getElementById('pstats').textContent = players.length
+      ? players.length.toLocaleString() + ' simulated players: ' + nx.toLocaleString() + ' X, ' + (players.length - nx).toLocaleString() + ' O. ' +
+        (waits.length ? 'Average wait for an opponent: ' + (avg / waits.length).toFixed(1) + ' s. ' : '') +
+        'They join games the way the button does, and now and then claim a square that would help their team.'
+      : 'No simulated players yet.';
+
+    var t = g.tally(), rows = '';
+    for (var k = 2; k < t.length; k++) {
+      if (!t[k]) continue;
+      rows += '<tr><td>' + (k === 2 ? '9×9 games' : sz(k)) + '</td><td class="x">' + t[k].X.toLocaleString() + '</td><td class="o">' + t[k].O.toLocaleString() + '</td></tr>';
+    }
+    document.getElementById('tally').innerHTML = rows
+      ? '<table><thead><tr><th>Boards won</th><th>X</th><th>O</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<div class="empty">No game has finished yet.</div>';
+    document.getElementById('depth').textContent = unlocked >= 2 ? 'Biggest board decided so far: ' + sz(unlocked) + '.' : 'No game has finished yet.';
+    document.getElementById('moves').textContent = '· ' + g.moveCount().toLocaleString() + ' moves played';
+  }
+  function logLine(html, cap) {
+    if (silent) return;
+    var li = document.createElement('li'); if (cap) li.className = 'cap';
+    li.innerHTML = html; logEl.insertBefore(li, logEl.firstChild);
+    while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
+  }
+
+  /* ---------- hover and status ---------- */
+  function setStatus(text, bad) { statusText.textContent = text; statusEl.className = 'status' + (bad ? ' bad' : ''); }
+  function defaultStatus() {
+    return you.game ? 'Hover a cell of your game to see where it sends your opponent.'
+      : 'Click an open square to claim it, or an outlined one to play the player waiting there.';
+  }
+  // Your game changed. A mouse refreshes the status as it hovers; a touch leaves its last message there.
+  function staleStatus() { if (!mouse) setStatus(defaultStatus()); }
+  function squareText(ix, iy, G) {
+    var opp = other(you.team), free = !you.game;
+    if (!G) {
+      var k = g.decidedAbove(ix, iy);
+      if (k) return 'Closed. The ' + sz(k) + ' around this square was won by ' + g.peek(k, upN(ix, k - 2), upN(iy, k - 2)).w + ', so no new game starts here.';
+      return 'Open square. ' + (free ? 'Click to claim it and wait here for an ' + opp + ' player.' : 'Nobody has played here yet.');
+    }
+    if (G.state === 'waiting') {
+      var w = G.seat.X ? 'X' : 'O';
+      return 'An ' + w + ' player is waiting here' + (w === you.team ? ' for an ' + other(w) + ' player.' : free ? '. Click to play them.' : '.');
+    }
+    if (G.state === 'dropped') {
+      var need = !G.seat.X && !G.seat.O ? null : G.seat.X ? 'O' : 'X';
+      if (!need) return 'Both players left this game, ' + G.n + ' moves in.' + (free ? ' Click to take the ' + you.team + ' seat.' : '');
+      return 'This game lost its ' + need + ' player, ' + G.n + ' moves in.' + (need === you.team && free ? ' Click to take the seat.' : ' The seat is open to an ' + need + ' player.');
+    }
+    if (G.state === 'live') return (G === you.game ? 'Your game. ' : '') + 'X against O, ' + G.n + ' moves in, ' + g.turn(ix, iy) + ' to move.' +
+      (G.late ? ' The board above it is already decided, so this result will not count higher up.' : '');
+    if (G.state === 'done') return 'Won by ' + G.result + (G.how === 'forfeit' ? ': the other player left and nobody took the seat.'
+      : G.how === 'count' ? ' on 3×3s held, after ' + G.n + ' moves.' : ' in ' + G.n + ' moves.');
+    if (G.state === 'abandoned') return 'Abandoned. A player left after the board above was decided, so nobody needed to finish it.';
+    return '';
+  }
+  function previewText(fx) {
+    var t = 'Take the ' + POS[fx.cellPos] + ' cell of the ' + POS[fx.boardPos] + ' 3×3. ';
+    fx.captures.forEach(function (c) {
+      if (c.level === 1) t += c.how === 'count' ? 'That fills the 3×3; it goes to ' + c.side + ', who holds more of it. ' : 'That wins the 3×3. ';
+      else if (c.level === 2) t += c.side === fx.player ? 'That wins the game. ' : 'That ends the game, and ' + c.side + ' wins on 3×3s held. ';
+      else t += 'It also decides the ' + sz(c.level) + ' for ' + c.side + '. ';
+    });
+    if (fx.send) t += fx.send.free ? other(fx.player) + ' may then play in any open 3×3.' : other(fx.player) + ' must then play in the ' + POS[fx.send.pos] + ' 3×3.';
+    return t;
+  }
+  function setHover(sx, sy) {
+    var x = snap(WX(sx)), y = snap(WY(sy)), G = you.game, ix = up2(x), iy = up2(y), here = games.get(gkey(ix, iy));
+    // Recompute only when something about this square, your game or the zoom band changes.
+    var key = x + ',' + y + ':' + (here ? here.state + here.n : g.decidedAbove(ix, iy)) + ':' + (G ? G.state + G.n : '-') +
+      ':' + (view.s >= 4) + (BP[2] * view.s >= 10) + ':' + you.team;
+    if (hover && hover.key === key) return;
+    hover = { x: x, y: y, key: key }; hoverFx = null;
+    if (G && here === G && view.s >= 4) {
+      if (G.state !== 'live') setStatus(meStatus());
+      else if (g.turn(ix, iy) !== you.team) setStatus(other(you.team) + ' is thinking.');
+      else {
+        var L = g.legal(x, y);
+        if (!L.ok) setStatus(whyNot(L), true);
+        else { hoverFx = g.preview(x, y); setStatus(previewText(hoverFx)); }
+      }
+    } else if (BP[2] * view.s < 10) setStatus('Zoom in to see the games.');
+    else setStatus(squareText(ix, iy, here));
+    dirty = true;
+  }
+  function clearHover() { hover = hoverFx = null; mouse = null; setStatus(defaultStatus()); dirty = true; }
+  function clickAt(sx, sy) {
+    var x = snap(WX(sx)), y = snap(WY(sy)), ix = up2(x), iy = up2(y), G = games.get(gkey(ix, iy));
+    if (you.game && G === you.game) {
+      if (view.s < 4) { setStatus('Zoom in to play.', true); flyToGame(); return; }
+      tryYourMove(x, y); return;
+    }
+    if (BP[2] * view.s < 10) { setStatus('Zoom in to pick a square.', true); return; }
+    if (you.game) { setStatus('You are already in a game. Leave it first to play somewhere else.', true); return; }
+    if (!G) { if (squareOpen(ix, iy)) seatYou(newGame(ix, iy)); else setStatus(squareText(ix, iy, null), true); return; }
+    if ((G.state === 'waiting' || G.state === 'dropped') && !G.seat[you.team]) { seatYou(G); return; }
+    setStatus(squareText(ix, iy, G), true);
+  }
+
+  /* ---------- input ---------- */
+  var ptrs = new Map(), drag = null, pinch = null;
+  function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function pinchDist() { var a = Array.from(ptrs.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); }
+  cv.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse') clearHover();
+    var p = local(e); ptrs.set(e.pointerId, p); cam = null;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (ptrs.size === 1) drag = { x: p.x, y: p.y, moved: 0 };
+    else if (ptrs.size === 2) { pinch = { d: pinchDist(), s: view.s }; drag = null; }
+  });
+  cv.addEventListener('pointermove', function (e) {
+    var p = local(e);
+    if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse') { mouse = p; setHover(p.x, p.y); } return; }
+    ptrs.set(e.pointerId, p);
+    if (ptrs.size === 2 && pinch) {
+      var a = Array.from(ptrs.values());
+      zoomAt((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, pinch.s * pinchDist() / Math.max(1, pinch.d));
+    } else if (drag) {
+      var dx = p.x - drag.x, dy = p.y - drag.y;
+      drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = p.x; drag.y = p.y;
+      if (drag.moved > 5) { view.cx -= dx / view.s; view.cy -= dy / view.s; clampView(); hover = hoverFx = null; }
+    }
+  });
+  function endPointer(e) {
+    var p = local(e), wasDrag = drag;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 0) drag = null;
+    if (e.type === 'pointerup' && e.button === 0 && wasDrag && wasDrag.moved <= 5) {
+      clickAt(p.x, p.y);
+      var keep = statusText.textContent, bad = statusEl.className.indexOf('bad') >= 0;
+      hover = null;
+      if (e.pointerType === 'mouse') { mouse = p; setHover(p.x, p.y); if (bad) setStatus(keep, true); }
+    }
+  }
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  // A finger also "leaves" as it lifts; what its tap said stays until the next touch, or until your game moves on.
+  cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && !ptrs.has(e.pointerId)) clearHover(); });
+  cv.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var p = local(e);
+    zoomAt(p.x, p.y, view.s * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0016)));
+  }, { passive: false });
+  cv.addEventListener('keydown', function (e) {
+    var step = 60 / view.s, used = true;
+    if (e.key === 'ArrowLeft') view.cx -= step; else if (e.key === 'ArrowRight') view.cx += step;
+    else if (e.key === 'ArrowUp') view.cy -= step; else if (e.key === 'ArrowDown') view.cy += step;
+    else if (e.key === '+' || e.key === '=') zoomAt(W / 2, H / 2, view.s * 1.3);
+    else if (e.key === '-' || e.key === '_') zoomAt(W / 2, H / 2, view.s / 1.3);
+    else used = false;
+    if (used) { e.preventDefault(); cam = null; clampView(); }
+  });
+
+  document.getElementById('zin').onclick = function () { zoomAt(W / 2, H / 2, view.s * 1.5); };
+  document.getElementById('zout').onclick = function () { zoomAt(W / 2, H / 2, view.s / 1.5); };
+  document.getElementById('home').onclick = function () { goBusiest(800); };
+  joinBtn.onclick = joinGame;
+  leaveBtn.onclick = leaveGame;
+  gotoBtn.onclick = flyToGame;
+  switchBtn.onclick = switchTeam;
+  crowdBtn.onclick = function () { if (sim.on) stopSim(); else startSim(); };
+  rateEl.oninput = showRate;
+  countEl.oninput = function () { showRate(); if (sim.on) resizePlayers(); };
+
+  /* ---------- loop ---------- */
+  function frame(now) {
+    clock = now;
+    if (cam) stepCamera(now);
+    if (sim.on) simTick(now);
+    else { var opp = yourOpponent(); if (opp) { var gd = 3; while (gd-- && stepPlayer(opp, false)) {} } }
+    standIn();
+    g.trimHistory(400);
+    if (sim.on || anims.length || blips.length || waitingFor.X.size || waitingFor.O.size || seatOpen.X.size || seatOpen.O.size || you.game) dirty = true;
+    if (dirty) { dirty = false; draw(); }
+    if (now - lastPanel > 200) {
+      lastPanel = now; renderPanel();
+      if (mouse && !drag) setHover(mouse.x, mouse.y);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  readColors();
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', readColors);
+  }
+  new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { dirty = true; });
+
+  resize(); showRate();
+  // There is no center. The demo crowd starts at a random 81×81, with older games around it,
+  // and the page opens on wherever the players are.
+  hot.ix = Math.round((Math.random() - 0.5) * 12); hot.iy = Math.round((Math.random() - 0.5) * 12);
+  var hx = centerOf(4, hot.ix), hy = centerOf(4, hot.iy);
+  seedGames(18, hx, hy);
+  seedGames(20, hx + BP[4] * (Math.random() < 0.5 ? -1 : 1), hy + BP[4] * (Math.random() - 0.5));
+  startSim();
+  goBusiest(0);
+  setStatus(defaultStatus());
+  renderPanel();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
